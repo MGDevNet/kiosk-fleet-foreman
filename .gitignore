@@ -1,0 +1,29 @@
+# Binary files - kept on Foreman in /var/www/html/pub/ws, not in git
+*.jar
+*.deb
+*.run
+*.iso
+*.img.xz
+*.tar.gz
+*.FNT
+*.ZSU
+
+# Secrets
+*.key
+*.pem
+*.secret
+*.token
+
+# OS files
+.DS_Store
+Thumbs.db
+*.swp
+
+# local backups
+*.bak
+
+# Local run output (rollout logs, screenshots) and editor/Windows leftovers
+logs/
+*.bak
+*.bak-*
+*Zone.Identifier

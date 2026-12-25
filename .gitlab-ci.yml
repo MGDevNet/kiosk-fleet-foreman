@@ -1,0 +1,44 @@
+# =============================================================
+# Example Co Kiosk - GitLab CI Pipeline (Foreman)
+# Runs on the project runner ON the Foreman VM (shell executor, tag "foreman").
+# Lints scripts + cloud-init; publishing to Foreman runs AUTOMATICALLY on main once the checks pass.
+# shellcheck and cloud-init are installed on Foreman; no Docker, no secrets in GitLab:
+# the publish job only calls /usr/local/sbin/foreman-publish (sudoers allows only that),
+# which pulls main with Foreman's read-only deploy key and publishes.
+# =============================================================
+
+stages:
+  - validate
+  - publish
+
+default:
+  tags: [foreman]
+
+validate-scripts:
+  stage: validate
+  script:
+    - shellcheck -S error scripts/*.sh foreman/*.sh
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == "main"
+
+validate-cloud-init:
+  stage: validate
+  script:
+    - for f in cloud-init/*.yaml; do cloud-init schema --config-file "$f" || echo "WARN schema $f"; done
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == "main"
+  allow_failure: true
+
+# Publish to Foreman: pull main + publish-pub-ws.sh + pi5-update-template.sh (see foreman-publish)
+publish-to-foreman:
+  stage: publish
+  script:
+    - sudo -n /usr/local/sbin/foreman-publish
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+      when: on_success      # automatic after both validate jobs pass (IT 2026-12-24); re-run by hand from the pipeline if needed
+  environment:
+    name: production
+    url: https://10.0.50.97

@@ -1,0 +1,31 @@
+// Station logs -> Loki on monitor-metrics (10.0.50.10:3100). Installed by scripts/install-alloy.sh.
+// Labels: host, unit, tag (syslog identifier: kiosk-watchdog, qz-probe, ...), level.
+loki.relabel "journal" {
+  forward_to = []
+
+  rule {
+    source_labels = ["__journal__systemd_unit"]
+    target_label  = "unit"
+  }
+  rule {
+    source_labels = ["__journal_syslog_identifier"]
+    target_label  = "tag"
+  }
+  rule {
+    source_labels = ["__journal_priority_keyword"]
+    target_label  = "level"
+  }
+}
+
+loki.source.journal "journal" {
+  max_age       = "12h"
+  relabel_rules = loki.relabel.journal.rules
+  labels        = {job = "journal", host = constants.hostname, site = "site", role = "packing"}
+  forward_to    = [loki.write.main.receiver]
+}
+
+loki.write "main" {
+  endpoint {
+    url = "http://10.0.50.10:3100/loki/api/v1/push"
+  }
+}

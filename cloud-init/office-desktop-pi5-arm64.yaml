@@ -1,0 +1,82 @@
+#cloud-config
+# pi5-image: http://10.0.50.97/pub/ws/pi/raspios-trixie-arm64-desktop.img.xz
+# =============================================================
+# Example Warehouse - CLEAN office Pi 5 (Raspberry Pi OS 13 "trixie" desktop, arm64)
+# DEPLOYED BY FOREMAN (10.0.50.97), host group pi5-office, template
+#   "Pi5 Office Desktop user-data" (OS RaspberryPiOS 13).
+#   Foreman adds hostname + manage_etc_hosts, and each "#__PASSWD__" line
+#   becomes "passwd: <hash>" ONLY if a root password is set on host group
+#   pi5-office (Foreman UI > Host group > Operating System > Root password).
+#   No root password = no password logins (itadmin via SSH key only).
+#   After editing: sudo bash foreman/pi5-update-template.sh --office
+# The "# pi5-image:" line above tells the netboot installer (pi5-install)
+#   which image to write. No line = the Ubuntu kiosk image (default).
+#
+# What you get: stock Raspberry Pi OS desktop (labwc + Chromium), nothing
+#   from the packing kiosk. Users:
+#   - itadmin : sudo (no password prompt), SSH key of the IT laptop
+#   - office  : desktop auto-login, NO sudo
+#   Password for both = pi5-office root password in Foreman, if set.
+#   Automatic security updates (unattended-upgrades, Debian security only).
+# NO plain-text passwords in this file: only Foreman's hash, if set.
+# =============================================================
+
+users:
+  - name: itadmin
+    gecos: IT admin
+    groups: [sudo, adm, video, plugdev, netdev]
+    shell: /bin/bash
+    sudo: ALL=(ALL) NOPASSWD:ALL
+    lock_passwd: false
+    #__PASSWD__
+    ssh_authorized_keys:
+      - ssh-rsa REPLACE_WITH_YOUR_PUBLIC_KEY it-laptop
+  - name: office
+    gecos: Office
+    groups: [audio, video, plugdev, netdev, input, render, lpadmin, bluetooth]
+    shell: /bin/bash
+    lock_passwd: false
+    #__PASSWD__
+
+ssh_pwauth: false
+disable_root: true
+timezone: America/New_York
+locale: en_US.UTF-8
+keyboard:
+  layout: us
+
+package_update: true
+package_upgrade: true
+packages:
+  - unattended-upgrades
+  - apt-listchanges
+  - chromium            # not in the 2026-12-18 desktop image package list; installs if missing
+
+write_files:
+  - path: /etc/apt/apt.conf.d/20auto-upgrades
+    content: |
+      APT::Periodic::Update-Package-Lists "1";
+      APT::Periodic::Unattended-Upgrade "1";
+      APT::Periodic::AutocleanInterval "7";
+  - path: /etc/sysctl.d/90-disable-ipv6.conf
+    content: |
+      net.ipv6.conf.all.disable_ipv6 = 1
+      net.ipv6.conf.default.disable_ipv6 = 1
+  - path: /etc/example-build
+    content: |
+      Clean office Pi 5 - Raspberry Pi OS 13 desktop, built by Foreman 10.0.50.97 (host group pi5-office)
+
+runcmd:
+  - [systemctl, enable, --now, ssh]
+  # desktop auto-login as "office"; no first-run wizard (users come from cloud-init)
+  - [env, SUDO_USER=office, raspi-config, nonint, do_boot_behaviour, B4]
+  - [raspi-config, nonint, do_wifi_country, US]
+  - [sh, -c, "apt-get -y purge piwiz || true; rm -f /etc/xdg/autostart/piwiz.desktop"]
+  - [sysctl, --system]
+  - [sh, -c, "echo \"$(date -Is) cloud-init done\" >> /var/log/example-build.log"]
+
+power_state:
+  mode: reboot
+  message: "Clean office Pi ready - rebooting into the desktop"
+  timeout: 60
+  condition: true

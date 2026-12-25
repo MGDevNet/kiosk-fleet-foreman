@@ -1,0 +1,154 @@
+<%#
+kind: finish
+name: PVE node finish
+model: ProvisioningTemplate
+oses:
+- Debian 13
+description: |
+  Example Warehouse - turns a fresh Debian 13 (Foreman preseed) into a Proxmox VE 9 node.
+  Runs in the installer (in-target). It prepares a first-boot service that installs Proxmox in 2 boots:
+    boot 1: repos + full-upgrade + proxmox-default-kernel -> reboot
+    boot 2: proxmox-ve, postfix (local only), open-iscsi, chrony, remove Debian kernel -> reboot
+    boot 3: vmbr0 static IP (Foreman host IP) like pve1..7, ifreload (no reboot)
+  It does NOT join the cluster (pvecm add is a separate, manual step).
+  Root password = Foreman root_pass (hash). SSH key of the IT laptop for root.
+  Source: Foreman_deploy_packing/foreman/pve-node-finish.erb (2026-12-22, it-tools)
+-%>
+#!/bin/bash
+set -x
+exec > /root/pve-node-finish.log 2>&1
+
+FQDN="<%= @host.name %>"
+SHORT="<%= @host.shortname %>"
+IP="<%= @host.ip %>"
+PREFIX="<%= @host.subnet.cidr %>"
+GW="<%= @host.subnet.gateway %>"
+
+# tools the first-boot script needs (minimal Debian has no wget/curl)
+export DEBIAN_FRONTEND=noninteractive
+apt-get -y install wget curl ca-certificates
+
+# --- root SSH key (IT laptop) -------------------------------------------------
+install -d -m 700 /root/.ssh
+cat >> /root/.ssh/authorized_keys <<'KEY'
+ssh-rsa REPLACE_WITH_YOUR_PUBLIC_KEY it-laptop
+KEY
+chmod 600 /root/.ssh/authorized_keys
+
+# --- hostname must resolve to the node IP (Proxmox requirement) --------------
+echo "$SHORT" > /etc/hostname
+cat > /etc/hosts <<EOF
+127.0.0.1 localhost.localdomain localhost
+$IP $FQDN $SHORT
+10.0.50.2 pve1.lab.example pve1
+10.0.50.11 pve2.lab.example pve2
+10.0.50.4 pve3.lab.example pve3
+10.0.50.5 pve4.lab.example pve4
+10.0.50.6 pve5.lab.example pve5
+10.0.50.7 pve6.lab.example pve6
+10.0.50.8 pve7.lab.example pve7
+EOF
+
+# --- the first-boot installer -------------------------------------------------
+cat > /usr/local/sbin/pve-firstboot <<'SCRIPT'
+#!/bin/bash
+# Installs Proxmox VE on this Debian 13 host in two boots. Log: /var/log/pve-firstboot.log
+exec >> /var/log/pve-firstboot.log 2>&1
+set -x
+export DEBIAN_FRONTEND=noninteractive
+STATE=/var/lib/pve-firstboot.stage
+APT="apt-get -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold"
+for i in $(seq 60); do getent hosts download.proxmox.com >/dev/null && break; sleep 5; done
+stage=$(cat $STATE 2>/dev/null || echo 1)
+
+if [ "$stage" = 1 ]; then
+  rm -f /etc/apt/sources.list
+  cat > /etc/apt/sources.list.d/debian.sources <<EOF
+Types: deb
+URIs: http://deb.debian.org/debian/
+Suites: trixie trixie-updates
+Components: main contrib non-free-firmware
+Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
+
+Types: deb
+URIs: http://security.debian.org/debian-security/
+Suites: trixie-security
+Components: main contrib non-free-firmware
+Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
+EOF
+  wget -q https://enterprise.proxmox.com/debian/proxmox-archive-keyring-trixie.gpg \
+       -O /usr/share/keyrings/proxmox-archive-keyring.gpg || exit 1
+  cat > /etc/apt/sources.list.d/proxmox.sources <<EOF
+Types: deb
+URIs: http://download.proxmox.com/debian/pve
+Suites: trixie
+Components: pve-no-subscription
+Signed-By: /usr/share/keyrings/proxmox-archive-keyring.gpg
+EOF
+  $APT update && $APT full-upgrade && $APT install proxmox-default-kernel || exit 1
+  echo 2 > $STATE; systemctl reboot; exit 0
+fi
+
+if [ "$stage" = 2 ]; then
+  echo "postfix postfix/main_mailer_type select Local only" | debconf-set-selections
+  echo "postfix postfix/mailname string $(hostname -f)" | debconf-set-selections
+  $APT install proxmox-ve postfix open-iscsi chrony || exit 1
+  $APT remove linux-image-amd64 'linux-image-6.12*' os-prober || true
+  update-grub
+  # pve-enterprise repo (needs a subscription) off, like the other nodes use no-subscription
+  [ -f /etc/apt/sources.list.d/pve-enterprise.sources ] && sed -i '1i Enabled: false' /etc/apt/sources.list.d/pve-enterprise.sources
+  echo 3 > $STATE; systemctl reboot; exit 0
+fi
+
+if [ "$stage" = 3 ]; then
+  # Network AFTER the reboot: installing proxmox-ve (ifupdown2) re-applies the installer's DHCP config
+  # at the next boot (seen on pve8 2026-12-22), so vmbr0 is written only now.
+  NIC=$(ip -o route show default | awk '{print $5; exit}')
+  cp -a /etc/network/interfaces /etc/network/interfaces.bak-dhcp
+  cat > /etc/network/interfaces <<EOF
+auto lo
+iface lo inet loopback
+
+iface $NIC inet manual
+
+auto vmbr0
+iface vmbr0 inet static
+	address __IP__/__PREFIX__
+	gateway __GW__
+	bridge-ports $NIC
+	bridge-stp off
+	bridge-fd 0
+
+source /etc/network/interfaces.d/*
+EOF
+  rm -f /etc/network/interfaces.new
+  echo "nameserver 8.8.8.8" > /etc/resolv.conf
+  echo 4 > $STATE; touch /var/lib/pve-firstboot.done
+  systemctl disable pve-firstboot.service
+  ifreload -a
+  exit 0
+fi
+SCRIPT
+sed -i "s#__IP__#$IP#; s#__PREFIX__#$PREFIX#; s#__GW__#$GW#" /usr/local/sbin/pve-firstboot
+chmod 755 /usr/local/sbin/pve-firstboot
+
+cat > /etc/systemd/system/pve-firstboot.service <<'UNIT'
+[Unit]
+Description=Install Proxmox VE on first boots (Foreman pve-node)
+Wants=network-online.target
+After=network-online.target
+ConditionPathExists=!/var/lib/pve-firstboot.done
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/pve-firstboot
+TimeoutStartSec=0
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+systemctl enable pve-firstboot.service
+
+# --- tell Foreman the OS install is done (Build off) --------------------------
+wget -q -O /dev/null --no-check-certificate <%= foreman_url('built') %>
+exit 0

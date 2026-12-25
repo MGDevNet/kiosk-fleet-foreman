@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Foreman_Deploy_Packing · architecture</title>
+<style>
+  :root {
+    --bg: #0f1417;
+    --panel: #161c20;
+    --panel-2: #1c2429;
+    --line: #2a343a;
+    --line-bright: #3a474e;
+    --ink: #d7e0e3;
+    --ink-dim: #8b979d;
+    --ink-faint: #5f6b70;
+    --green: #5ec98a;
+    --teal: #4bb6c9;
+    --amber: #e0a54b;
+    --coral: #e07a5f;
+    --purple: #9d8ce0;
+    --blue: #5b9be0;
+    --mono: ui-monospace, "SF Mono", "JetBrains Mono", "Cascadia Code", Menlo, Consolas, monospace;
+    --sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--sans);
+    line-height: 1.6;
+    font-size: 15px;
+  }
+  a { color: var(--teal); }
+
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+
+  /* ── header ── */
+  header {
+    border-bottom: 1px solid var(--line);
+    padding: 40px 0 32px;
+    margin-bottom: 8px;
+  }
+  .eyebrow {
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--green);
+    margin: 0 0 14px;
+  }
+  h1 {
+    font-family: var(--mono);
+    font-size: clamp(28px, 5vw, 44px);
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    margin: 0 0 12px;
+    color: #fff;
+  }
+  h1 .dim { color: var(--ink-faint); }
+  .lede { color: var(--ink-dim); max-width: 62ch; margin: 0; font-size: 16px; }
+  .meta {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--ink-faint);
+    margin-top: 20px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 20px;
+  }
+  .meta b { color: var(--ink-dim); font-weight: 500; }
+
+  /* ── section ── */
+  section { padding: 44px 0; border-bottom: 1px solid var(--line); }
+  .sec-head { display: flex; align-items: baseline; gap: 14px; margin-bottom: 6px; }
+  .sec-num {
+    font-family: var(--mono);
+    font-size: 13px;
+    color: var(--green);
+    border: 1px solid var(--line-bright);
+    border-radius: 4px;
+    padding: 2px 8px;
+    flex: none;
+  }
+  h2 { font-size: 22px; font-weight: 600; margin: 0; color: #fff; letter-spacing: -0.01em; }
+  .sec-sub { color: var(--ink-dim); margin: 8px 0 28px; max-width: 68ch; }
+
+  /* ── vlan blocks ── */
+  .vlan {
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--panel);
+    padding: 20px;
+    margin-bottom: 20px;
+  }
+  .vlan-label {
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 4px;
+  }
+  .vlan-50 .vlan-label { color: var(--blue); }
+  .vlan-70 .vlan-label { color: var(--amber); }
+  .vlan-cidr { font-family: var(--mono); font-size: 12px; color: var(--ink-faint); margin-bottom: 16px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+  .vlan-50 .dot { background: var(--blue); }
+  .vlan-70 .dot { background: var(--amber); }
+
+  .nodes { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+  .node {
+    border: 1px solid var(--line-bright);
+    border-radius: 8px;
+    background: var(--panel-2);
+    padding: 14px 16px;
+  }
+  .node h4 {
+    margin: 0 0 4px;
+    font-size: 15px;
+    font-weight: 600;
+    color: #fff;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .node .ip { font-family: var(--mono); font-size: 12px; color: var(--teal); }
+  .node ul { margin: 10px 0 0; padding: 0; list-style: none; }
+  .node li {
+    font-size: 13px;
+    color: var(--ink-dim);
+    padding-left: 14px;
+    position: relative;
+    line-height: 1.5;
+  }
+  .node li::before { content: "›"; position: absolute; left: 0; color: var(--ink-faint); }
+  .tag { font-family: var(--mono); font-size: 10px; padding: 1px 6px; border-radius: 3px; letter-spacing: 0.05em; }
+  .tag.t-teal { background: rgba(75,182,201,.14); color: var(--teal); }
+  .tag.t-purple { background: rgba(157,140,224,.16); color: var(--purple); }
+  .tag.t-coral { background: rgba(224,122,95,.16); color: var(--coral); }
+
+  .flowlink {
+    text-align: center;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--ink-faint);
+    padding: 6px 0;
+  }
+  .flowlink .arrow { color: var(--green); }
+
+  /* ── pipeline ── */
+  .pipe { display: grid; gap: 0; }
+  .step { display: grid; grid-template-columns: 40px 1fr; gap: 18px; }
+  .step-rail { display: flex; flex-direction: column; align-items: center; }
+  .step-num {
+    font-family: var(--mono);
+    font-size: 13px;
+    font-weight: 600;
+    width: 34px; height: 34px;
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    background: var(--panel-2);
+    border: 1px solid var(--line-bright);
+    color: var(--green);
+    flex: none;
+  }
+  .step-line { width: 1px; flex: 1; background: var(--line); min-height: 14px; }
+  .step:last-child .step-line { display: none; }
+  .step-body { padding-bottom: 22px; }
+  .step-body h4 { margin: 6px 0 4px; font-size: 16px; color: #fff; font-weight: 600; }
+  .step-body p { margin: 0; color: var(--ink-dim); font-size: 14px; }
+  .step-body code { font-family: var(--mono); font-size: 12px; color: var(--amber); background: rgba(224,165,75,.1); padding: 1px 5px; border-radius: 3px; }
+
+  .install-list { margin-top: 14px; display: grid; grid-template-columns: repeat(auto-fit, minmax(230px,1fr)); gap: 8px; }
+  .install-item {
+    font-size: 13px; color: var(--ink-dim);
+    border: 1px solid var(--line); border-radius: 6px;
+    padding: 8px 12px; background: var(--panel);
+  }
+  .install-item b { color: var(--ink); font-weight: 500; }
+
+  /* ── runtime stack ── */
+  .stack { border: 1px solid var(--line); border-radius: 12px; background: var(--panel); padding: 20px; }
+  .stack-title { font-family: var(--mono); font-size: 12px; color: var(--ink-faint); margin-bottom: 16px; letter-spacing: 0.06em; }
+  .stack-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .layer { border: 1px solid var(--line-bright); border-radius: 8px; padding: 14px; background: var(--panel-2); position: relative; }
+  .layer h4 { margin: 0 0 4px; font-size: 15px; color: #fff; font-weight: 600; }
+  .layer p { margin: 0; font-size: 13px; color: var(--ink-dim); }
+  .layer .port { font-family: var(--mono); font-size: 11px; color: var(--green); }
+  .l-chrome { border-left: 3px solid var(--blue); }
+  .l-qz { border-left: 3px solid var(--teal); }
+  .l-print { border-left: 3px solid var(--amber); }
+  .l-watch { border-left: 3px solid var(--coral); }
+  .l-mesh { border-left: 3px solid var(--purple); grid-column: 1 / -1; }
+  .conn { font-family: var(--mono); font-size: 11px; color: var(--ink-faint); text-align: center; padding: 4px 0; }
+
+  /* ── callout ── */
+  .callout {
+    border: 1px solid var(--line-bright);
+    border-left: 3px solid var(--coral);
+    border-radius: 8px;
+    background: rgba(224,122,95,.06);
+    padding: 16px 18px;
+    margin-top: 24px;
+  }
+  .callout h4 {
+    margin: 0 0 8px; font-size: 14px; color: var(--coral);
+    font-family: var(--mono); letter-spacing: 0.04em; text-transform: uppercase;
+  }
+  .callout p { margin: 0 0 8px; font-size: 14px; color: var(--ink-dim); }
+  .callout p:last-child { margin-bottom: 0; }
+  .callout code { font-family: var(--mono); font-size: 12px; color: var(--amber); }
+
+  /* ── known issues table ── */
+  table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 14px; }
+  th, td { text-align: left; padding: 11px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-family: var(--mono); font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-faint); font-weight: 500; }
+  td:first-child { color: var(--ink); width: 38%; }
+  td:last-child { color: var(--ink-dim); }
+  td code { font-family: var(--mono); font-size: 12px; color: var(--amber); }
+
+  footer { padding: 32px 0 60px; color: var(--ink-faint); font-family: var(--mono); font-size: 12px; }
+
+  @media (max-width: 620px) {
+    .stack-grid { grid-template-columns: 1fr; }
+    .l-mesh { grid-column: auto; }
+    h1 { font-size: 30px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <p class="eyebrow">infrastructure · packing stations</p>
+    <h1>Foreman_Deploy_Packing <span class="dim">/ architecture</span></h1>
+    <p class="lede">Zero-touch deployment of Ubuntu kiosk machines for Example Co packing stations. Foreman provisions the OS; cloud-init builds a locked-down Chrome kiosk with Zebra label printing, QZ Tray, remote management and Prometheus monitoring — no manual steps after clicking Build.</p>
+    
+    <div class="meta">
+      <span><b>Foreman</b> 10.0.50.97</span>
+      <span><b>Proxmox</b> pve2 10.0.50.3</span>
+      <span><b>MeshCentral</b> 10.0.50.30</span>
+      <span><b>OS</b> Ubuntu 24.04 (x86 + Pi 5)</span>
+      <span><b>Printer</b> Zebra ZD421</span>
+    </div>
+  </header>
+
+  <!-- 1 · SYSTEM -->
+  <section>
+    <div class="sec-head"><span class="sec-num">01</span><h2>System layout</h2></div>
+    <p class="sec-sub">Two VLANs. Provisioning and management live on VLAN 50; packing stations run on VLAN 70 once deployed. Inter-VLAN routing lets each station's MeshCentral agent reach the management server and lets Prometheus scrape the stations.</p>
+
+    <div class="vlan vlan-50">
+      <div class="vlan-label"><span class="dot"></span>VLAN 50 — provisioning &amp; management</div>
+      <div class="vlan-cidr">10.0.50.0/24 · Meraki DHCP · boot next-server 10.0.50.97 · filename grub2/grubx64.efi</div>
+      <div class="nodes">
+        <div class="node">
+          <h4>Foreman 3.19 <span class="tag t-teal">provisioning</span></h4>
+          <div class="ip">10.0.50.97</div>
+          <ul><li>VM 104 on Proxmox pve2 (10.0.50.3) · Ubuntu 22.04</li><li>TFTP · GRUB2 UEFI network boot · auto-register</li><li>file server http://10.0.50.97/pub/ws/</li><li>Ubuntu 24.04 autoinstall + cloud-init</li></ul>
+        </div>
+        <div class="node">
+          <h4>MeshCentral</h4>
+          <div class="ip">10.0.50.30</div>
+          <ul><li>remote desktop &amp; terminal</li><li>reboot stations remotely</li><li>agents register at deploy</li></ul>
+        </div>
+        <div class="node">
+          <h4>Web app <span class="tag t-purple">source</span></h4>
+          <div class="ip">packing.example.com</div>
+          <ul><li>the kiosk target page</li><li>sends labels via QZ Tray</li></ul>
+        </div>
+        <div class="node">
+          <h4>monitor-metrics</h4>
+          <div class="ip">10.0.50.10</div>
+          <ul><li>Prometheus scrapes :9100</li><li>Grafana station dashboards</li><li>node_exporter + kiosk-metrics.sh</li></ul>
+        </div>
+      </div>
+    </div>
+
+    <div class="flowlink"><span class="arrow">↓</span> deploy on VLAN 50, then physically move to VLAN 70 <span class="arrow">↓</span></div>
+
+    <div class="vlan vlan-70">
+      <div class="vlan-label"><span class="dot"></span>VLAN 70 — production packing floor</div>
+      <div class="vlan-cidr">10.0.70.0/24 · Meraki DHCP · netplan set to DHCP on all en*</div>
+      <div class="nodes">
+        <div class="node">
+          <h4>Packing station <span class="tag t-coral">x86 / Pi 5</span></h4>
+          <ul><li>Chrome kiosk → packing.example.com</li><li>QZ Tray print bridge (:8182)</li><li>Zebra ZD421 "Pack Printer"</li><li>MeshCentral agent → 10.0.50.30</li><li>node_exporter :9100 → Prometheus</li></ul>
+        </div>
+        <div class="node">
+          <h4>… more stations</h4>
+          <ul><li>identical image, same process</li><li>~20 min to deploy each</li><li>Build → reboot restores clean state</li></ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2 · PIPELINE -->
+  <section>
+    <div class="sec-head"><span class="sec-num">02</span><h2>Deployment pipeline</h2></div>
+    <p class="sec-sub">Six stages from a bare machine to a running kiosk. The only manual steps are picking a host group, clicking Build and rebooting; everything after stage 3 is automatic.</p>
+
+    <div class="pipe">
+      <div class="step"><div class="step-rail"><div class="step-num">1</div><div class="step-line"></div></div>
+        <div class="step-body"><h4>Network-boot once → auto-register</h4><p>Plug into VLAN 50 and network-boot. Foreman registers the machine with Build OFF: PCs as <code>ws-&lt;last6 MAC&gt;</code>, Pi 5 as <code>packing-pi-&lt;last6 serial&gt;</code>.</p></div></div>
+      <div class="step"><div class="step-rail"><div class="step-num">2</div><div class="step-line"></div></div>
+        <div class="step-body"><h4>Pick host group + Build</h4><p>In Foreman choose <code>ws-packing</code>, <code>ws-receiving</code> or <code>pi5-kiosk</code>, then click <b>Build</b>.</p></div></div>
+      <div class="step"><div class="step-rail"><div class="step-num">3</div><div class="step-line"></div></div>
+        <div class="step-body"><h4>Reboot into the installer</h4><p>HP PC: F12 → network boot → Ubuntu 24.04 autoinstall with <code>cloud-init/packing-kiosk-x86.yaml</code> (or <code>receiving-desktop-x86.yaml</code>). Pi 5: power-cycle → NFS-root installer from pve2 writes the noble raspi image with <code>packing-kiosk-pi5-arm64.yaml</code>.</p></div></div>
+      <div class="step"><div class="step-rail"><div class="step-num">4</div><div class="step-line"></div></div>
+        <div class="step-body"><h4>cloud-init runs</h4><p>Installs and configures the entire stack unattended.</p>
+          <div class="install-list">
+            <div class="install-item"><b>openbox + lightdm</b> — gdm3 masked</div>
+            <div class="install-item"><b>Google Chrome</b> .deb, kiosk mode</div>
+            <div class="install-item"><b>QZ Tray</b> proper install + custom jar</div>
+            <div class="install-item"><b>Zebra printer</b> + watchdog cron</div>
+            <div class="install-item"><b>MeshCentral</b> agent</div>
+            <div class="install-item"><b>netplan</b> → DHCP on all en*</div>
+            <div class="install-item"><b>node_exporter</b> + kiosk-metrics timer</div>
+            <div class="install-item"><b>update-policy</b> — security-only</div>
+          </div>
+        </div></div>
+      <div class="step"><div class="step-rail"><div class="step-num">5</div><div class="step-line"></div></div>
+        <div class="step-body"><h4>Reboot into kiosk</h4><p>Build turns itself off after install, so normal reboots never reinstall. Auto-login → openbox → Chrome fullscreen on packing.example.com. Labels print through QZ Tray.</p></div></div>
+      <div class="step"><div class="step-rail"><div class="step-num">6</div><div class="step-line"></div></div>
+        <div class="step-body"><h4>Move to VLAN 70</h4><p>Unplug from provisioning, plug into production. DHCP hands out a new IP; the kiosk keeps working and the agent reconnects over inter-VLAN routing.</p></div></div>
+    </div>
+  </section>
+
+  <!-- 3 · RUNTIME -->
+  <section>
+    <div class="sec-head"><span class="sec-num">03</span><h2>Runtime stack</h2></div>
+    <p class="sec-sub">How the pieces talk on a live station. The browser reaches QZ Tray over a local WebSocket; QZ Tray sends raw ZPL to the Zebra through CUPS.</p>
+
+    <div class="stack">
+      <div class="stack-title">packing station · openbox session (user: ubuntu)</div>
+      <div class="stack-grid">
+        <div class="layer l-chrome">
+          <h4>Chrome kiosk</h4>
+          <p>fullscreen, no browser UI → packing.example.com</p>
+        </div>
+        <div class="layer l-qz">
+          <h4>QZ Tray <span class="port">:8182</span></h4>
+          <p>/opt/qz-tray · custom jar · WebSocket print bridge</p>
+        </div>
+      </div>
+      <div class="conn">Chrome ⇄ QZ Tray over local WebSocket :8182 &nbsp;·&nbsp; QZ Tray → CUPS → printer</div>
+      <div class="stack-grid">
+        <div class="layer l-watch">
+          <h4>Printer watchdog</h4>
+          <p>cron every 30s · reconfigures on serial change</p>
+        </div>
+        <div class="layer l-print">
+          <h4>CUPS → Zebra ZD421</h4>
+          <p>"Pack Printer" · USB · 4×2 label · raw ZPL</p>
+        </div>
+        <div class="layer l-mesh">
+          <h4>MeshCentral agent</h4>
+          <p>outbound to 10.0.50.30 · remote desktop, terminal, reboot</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="callout">
+      <h4>QZ Tray — the failure that cost three stations</h4>
+      <p>Never run the custom jar via raw <code>java -jar</code> — it dies unpredictably (2 hours to 3 days). Install stock QZ Tray 2.2.6 first (<code>qz.sh</code>), then swap in the custom jar.</p>
+      <p>Then <code>chown -R ubuntu:ubuntu /opt/qz-tray</code> and <code>chmod 755</code> the jar. If it's owned by root or the jar isn't executable, QZ Tray hangs silently at startup — no crash, no error, never binds 8182. Run <code>kiosk-check.sh</code> to verify.</p>
+    </div>
+  </section>
+
+  <!-- 4 · KNOWN ISSUES -->
+  <section>
+    <div class="sec-head"><span class="sec-num">04</span><h2>Known issues &amp; fixes</h2></div>
+    <p class="sec-sub">The traps we hit, and the fix for each. All are handled automatically by the current cloud-init.</p>
+    <table>
+      <thead><tr><th>Symptom</th><th>Fix</th></tr></thead>
+      <tbody>
+        <tr><td>QZ Tray hangs, never binds 8182</td><td>/opt/qz-tray owned by root or jar not executable → <code>chown -R ubuntu:ubuntu</code> + <code>chmod 755</code></td></tr>
+        <tr><td>QZ Tray dies after hours</td><td>raw <code>java -jar</code> → use proper install + launcher</td></tr>
+        <tr><td>gconftool-2: not found</td><td>gconf2 removed in 24.04 → install the stub</td></tr>
+        <tr><td>chromium needs snap store</td><td>use Google Chrome .deb from dl.google.com</td></tr>
+        <tr><td>lpadmin rejects "Pack Printer"</td><td>names with spaces → edit printers.conf directly</td></tr>
+        <tr><td>Station keeps VLAN 50 IP after move</td><td>static netplan → cloud-init rewrites to DHCP on en*</td></tr>
+        <tr><td>Printer swap not detected</td><td>watchdog needs sudo for lpinfo &amp; printers.conf</td></tr>
+        <tr><td>Pi got Server-IP 10.0.50.1, no boot</td><td>Meraki handed out itself as next-server → set Meraki boot next-server 10.0.50.97, filename <code>grub2/grubx64.efi</code></td></tr>
+        <tr><td>HP boots network every time / skips it</td><td>HP firmware rewrites boot order → UEFI, PXE on, Secure Boot off, <b>OS Boot Manager above Network Boot</b>; use F12 for the one-time network boot</td></tr>
+        <tr><td>Pi password not set after install</td><td>cloud-init <code>chpasswd: list</code> is deprecated → use <code>chpasswd: users</code></td></tr>
+        <tr><td>Machine reinstalls on reboot</td><td>Build must be OFF → Foreman clears Build after a successful install; never leave it on</td></tr>
+        <tr><td>Edited file not reaching machines</td><td>files served from /pub/ws/ on Foreman → rerun <code>foreman/publish-pub-ws.sh</code></td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <footer>
+    Foreman_Deploy_Packing · internal infrastructure documentation · x86 via Foreman autoinstall, Raspberry Pi 5 via Foreman NFS-root installer
+  </footer>
+
+</div>
+</body>
+</html>

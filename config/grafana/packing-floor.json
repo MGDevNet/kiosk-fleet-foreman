@@ -1,0 +1,2562 @@
+{
+ "uid": "packing-floor",
+ "title": "Packing Floor",
+ "tags": [
+  "packing",
+  "site"
+ ],
+ "timezone": "America/New_York",
+ "time": {
+  "from": "now-24h",
+  "to": "now"
+ },
+ "refresh": "1m",
+ "schemaVersion": 39,
+ "editable": true,
+ "graphTooltip": 1,
+ "links": [
+  {
+   "title": "Daily shift reports",
+   "type": "link",
+   "url": "http://10.0.50.10:8080/",
+   "targetBlank": true,
+   "icon": "doc"
+  },
+  {
+   "title": "Latest report",
+   "type": "link",
+   "url": "http://10.0.50.10:8080/latest.html",
+   "targetBlank": true,
+   "icon": "external link"
+  },
+  {
+   "title": "Wazuh dashboard",
+   "type": "link",
+   "url": "https://10.0.50.98/",
+   "targetBlank": true,
+   "icon": "external link"
+  }
+ ],
+ "templating": {
+  "list": [
+   {
+    "name": "host",
+    "label": "Station",
+    "type": "query",
+    "datasource": {
+     "type": "loki",
+     "uid": "loki-main"
+    },
+    "query": {
+     "label": "host",
+     "stream": "{role=\"packing\"}",
+     "type": 1,
+     "refId": "LokiVariableQueryEditor-VariableQuery"
+    },
+    "definition": "label_values({role=\"packing\"}, host)",
+    "includeAll": true,
+    "multi": true,
+    "allValue": ".+",
+    "current": {
+     "selected": true,
+     "text": [
+      "All"
+     ],
+     "value": [
+      "$__all"
+     ]
+    },
+    "refresh": 2,
+    "sort": 1
+   },
+   {
+    "name": "search",
+    "label": "Search",
+    "type": "textbox",
+    "query": "",
+    "current": {
+     "text": "",
+     "value": ""
+    }
+   }
+  ]
+ },
+ "panels": [
+  {
+   "type": "row",
+   "title": "Floor right now \u2014 counts in the selected time range",
+   "id": 1,
+   "gridPos": {
+    "h": 1,
+    "w": 24,
+    "x": 0,
+    "y": 0
+   },
+   "collapsed": false
+  },
+  {
+   "type": "stat",
+   "title": "Stations sending logs",
+   "id": 2,
+   "datasource": {
+    "type": "loki",
+    "uid": "loki-main"
+   },
+   "description": "Stations whose Alloy agent sent at least one log line in the last 10 minutes.",
+   "gridPos": {
+    "h": 5,
+    "w": 4,
+    "x": 0,
+    "y": 1
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "loki",
+      "uid": "loki-main"
+     },
+     "queryType": "instant",
+     "expr": "count(sum by (host) (count_over_time({role=\"packing\"}[10m])))"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "text"
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "text",
+        "value": null
+       }
+      ]
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    },
+    "colorMode": "none",
+    "graphMode": "none",
+    "textMode": "value"
+   }
+  },
+  {
+   "type": "stat",
+   "title": "QZ Tray restarts",
+   "id": 3,
+   "datasource": {
+    "type": "loki",
+    "uid": "loki-main"
+   },
+   "description": "Includes the normal start after each reboot. Green 0, orange 1-4, red 5+.",
+   "gridPos": {
+    "h": 5,
+    "w": 4,
+    "x": 4,
+    "y": 1
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "loki",
+      "uid": "loki-main"
+     },
+     "queryType": "instant",
+     "expr": "sum(count_over_time({role=\"packing\", host=~\"$host\", tag=\"kiosk-watchdog\"} |= \"QZ Tray down\" [$__range])) or vector(0)"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "color": {
+      "mode": "thresholds"
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       },
+       {
+        "color": "orange",
+        "value": 1
+       },
+       {
+        "color": "red",
+        "value": 5
+       }
+      ]
+     },
+     "noValue": "0"
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value"
+   }
+  },
+  {
+   "type": "stat",
+   "title": "Chrome restarts",
+   "id": 4,
+   "datasource": {
+    "type": "loki",
+    "uid": "loki-main"
+   },
+   "description": "Includes the normal start after each reboot. Green 0, orange 1-4, red 5+.",
+   "gridPos": {
+    "h": 5,
+    "w": 4,
+    "x": 8,
+    "y": 1
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "loki",
+      "uid": "loki-main"
+     },
+     "queryType": "instant",
+     "expr": "sum(count_over_time({role=\"packing\", host=~\"$host\", tag=\"kiosk-watchdog\"} |= \"Chrome down\" [$__range])) or vector(0)"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "color": {
+      "mode": "thresholds"
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       },
+       {
+        "color": "orange",
+        "value": 1
+       },
+       {
+        "color": "red",
+        "value": 5
+       }
+      ]
+     },
+     "noValue": "0"
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value"
+   }
+  },
+  {
+   "type": "stat",
+   "title": "QZ probe failures",
+   "id": 5,
+   "datasource": {
+    "type": "loki",
+    "uid": "loki-main"
+   },
+   "description": "Green 0, orange 1-4, red 5+.",
+   "gridPos": {
+    "h": 5,
+    "w": 4,
+    "x": 12,
+    "y": 1
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "loki",
+      "uid": "loki-main"
+     },
+     "queryType": "instant",
+     "expr": "sum(count_over_time({role=\"packing\", host=~\"$host\", tag=\"qz-probe\"} |~ \"^FAIL\" [$__range])) or vector(0)"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "color": {
+      "mode": "thresholds"
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       },
+       {
+        "color": "orange",
+        "value": 1
+       },
+       {
+        "color": "red",
+        "value": 5
+       }
+      ]
+     },
+     "noValue": "0"
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value"
+   }
+  },
+  {
+   "type": "stat",
+   "title": "Printer reconfigs",
+   "id": 6,
+   "datasource": {
+    "type": "loki",
+    "uid": "loki-main"
+   },
+   "description": "Green 0, orange 1-4, red 5+.",
+   "gridPos": {
+    "h": 5,
+    "w": 4,
+    "x": 16,
+    "y": 1
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "loki",
+      "uid": "loki-main"
+     },
+     "queryType": "instant",
+     "expr": "sum(count_over_time({role=\"packing\", host=~\"$host\"} |= \"Printer watchdog\" |= \"reconfiguring\" [$__range])) or vector(0)"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "color": {
+      "mode": "thresholds"
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       },
+       {
+        "color": "orange",
+        "value": 1
+       },
+       {
+        "color": "red",
+        "value": 5
+       }
+      ]
+     },
+     "noValue": "0"
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value"
+   }
+  },
+  {
+   "type": "stat",
+   "title": "USB disconnects",
+   "id": 7,
+   "datasource": {
+    "type": "loki",
+    "uid": "loki-main"
+   },
+   "description": "Green 0, orange 1-4, red 5+.",
+   "gridPos": {
+    "h": 5,
+    "w": 4,
+    "x": 20,
+    "y": 1
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "loki",
+      "uid": "loki-main"
+     },
+     "queryType": "instant",
+     "expr": "sum(count_over_time({role=\"packing\", host=~\"$host\", tag=\"kernel\"} |= \"USB disconnect\" [$__range])) or vector(0)"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "color": {
+      "mode": "thresholds"
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       },
+       {
+        "color": "orange",
+        "value": 1
+       },
+       {
+        "color": "red",
+        "value": 5
+       }
+      ]
+     },
+     "noValue": "0"
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value"
+   }
+  },
+  {
+   "type": "row",
+   "title": "Per station",
+   "id": 8,
+   "gridPos": {
+    "h": 1,
+    "w": 24,
+    "x": 0,
+    "y": 11
+   },
+   "collapsed": false
+  },
+  {
+   "type": "table",
+   "title": "Station summary (selected time range)",
+   "id": 9,
+   "datasource": {
+    "type": "loki",
+    "uid": "loki-main"
+   },
+   "description": "One row per station. Colored cells: green 0, orange 1-4, red 5+. Sort by clicking a column.",
+   "gridPos": {
+    "h": 9,
+    "w": 24,
+    "x": 0,
+    "y": 12
+   },
+   "targets": [
+    {
+     "refId": "QZ",
+     "datasource": {
+      "type": "loki",
+      "uid": "loki-main"
+     },
+     "queryType": "instant",
+     "legendFormat": "{{host}}",
+     "format": "table",
+     "expr": "sum by (host) (count_over_time({role=\"packing\", host=~\"$host\", tag=\"kiosk-watchdog\"} |= \"QZ Tray down\" [$__range]))"
+    },
+    {
+     "refId": "CHROME",
+     "datasource": {
+      "type": "loki",
+      "uid": "loki-main"
+     },
+     "queryType": "instant",
+     "legendFormat": "{{host}}",
+     "format": "table",
+     "expr": "sum by (host) (count_over_time({role=\"packing\", host=~\"$host\", tag=\"kiosk-watchdog\"} |= \"Chrome down\" [$__range]))"
+    },
+    {
+     "refId": "PROBE",
+     "datasource": {
+      "type": "loki",
+      "uid": "loki-main"
+     },
+     "queryType": "instant",
+     "legendFormat": "{{host}}",
+     "format": "table",
+     "expr": "sum by (host) (count_over_time({role=\"packing\", host=~\"$host\", tag=\"qz-probe\"} |~ \"^FAIL\" [$__range]))"
+    },
+    {
+     "refId": "SWAP",
+     "datasource": {
+      "type": "loki",
+      "uid": "loki-main"
+     },
+     "queryType": "instant",
+     "legendFormat": "{{host}}",
+     "format": "table",
+     "expr": "sum by (host) (count_over_time({role=\"packing\", host=~\"$host\"} |= \"Printer watchdog\" |= \"reconfiguring\" [$__range]))"
+    },
+    {
+     "refId": "USB",
+     "datasource": {
+      "type": "loki",
+      "uid": "loki-main"
+     },
+     "queryType": "instant",
+     "legendFormat": "{{host}}",
+     "format": "table",
+     "expr": "sum by (host) (count_over_time({role=\"packing\", host=~\"$host\", tag=\"kernel\"} |= \"USB disconnect\" [$__range]))"
+    },
+    {
+     "refId": "LINES",
+     "datasource": {
+      "type": "loki",
+      "uid": "loki-main"
+     },
+     "queryType": "instant",
+     "format": "table",
+     "expr": "sum by (host) (count_over_time({role=\"packing\", host=~\"$host\"} [$__range]))"
+    }
+   ],
+   "transformations": [
+    {
+     "id": "merge",
+     "options": {}
+    },
+    {
+     "id": "organize",
+     "options": {
+      "excludeByName": {
+       "Time": true
+      },
+      "renameByName": {
+       "Value #QZ": "QZ Tray restarts",
+       "Value #CHROME": "Chrome restarts",
+       "Value #PROBE": "QZ probe failures",
+       "Value #SWAP": "Printer reconfigs",
+       "Value #USB": "USB disconnects",
+       "Value #LINES": "Log lines",
+       "host": "Station"
+      },
+      "indexByName": {
+       "host": 0,
+       "Value #QZ": 1,
+       "Value #CHROME": 2,
+       "Value #PROBE": 3,
+       "Value #SWAP": 4,
+       "Value #USB": 5,
+       "Value #LINES": 6
+      }
+     }
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "align": "center"
+     },
+     "noValue": "0"
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "QZ Tray restarts"
+      },
+      "properties": [
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "color-background",
+         "mode": "basic"
+        }
+       },
+       {
+        "id": "thresholds",
+        "value": {
+         "mode": "absolute",
+         "steps": [
+          {
+           "color": "green",
+           "value": null
+          },
+          {
+           "color": "orange",
+           "value": 1
+          },
+          {
+           "color": "red",
+           "value": 5
+          }
+         ]
+        }
+       },
+       {
+        "id": "noValue",
+        "value": "0"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Chrome restarts"
+      },
+      "properties": [
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "color-background",
+         "mode": "basic"
+        }
+       },
+       {
+        "id": "thresholds",
+        "value": {
+         "mode": "absolute",
+         "steps": [
+          {
+           "color": "green",
+           "value": null
+          },
+          {
+           "color": "orange",
+           "value": 1
+          },
+          {
+           "color": "red",
+           "value": 5
+          }
+         ]
+        }
+       },
+       {
+        "id": "noValue",
+        "value": "0"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "QZ probe failures"
+      },
+      "properties": [
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "color-background",
+         "mode": "basic"
+        }
+       },
+       {
+        "id": "thresholds",
+        "value": {
+         "mode": "absolute",
+         "steps": [
+          {
+           "color": "green",
+           "value": null
+          },
+          {
+           "color": "orange",
+           "value": 1
+          },
+          {
+           "color": "red",
+           "value": 5
+          }
+         ]
+        }
+       },
+       {
+        "id": "noValue",
+        "value": "0"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Printer reconfigs"
+      },
+      "properties": [
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "color-background",
+         "mode": "basic"
+        }
+       },
+       {
+        "id": "thresholds",
+        "value": {
+         "mode": "absolute",
+         "steps": [
+          {
+           "color": "green",
+           "value": null
+          },
+          {
+           "color": "orange",
+           "value": 1
+          },
+          {
+           "color": "red",
+           "value": 5
+          }
+         ]
+        }
+       },
+       {
+        "id": "noValue",
+        "value": "0"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "USB disconnects"
+      },
+      "properties": [
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "color-background",
+         "mode": "basic"
+        }
+       },
+       {
+        "id": "thresholds",
+        "value": {
+         "mode": "absolute",
+         "steps": [
+          {
+           "color": "green",
+           "value": null
+          },
+          {
+           "color": "orange",
+           "value": 1
+          },
+          {
+           "color": "red",
+           "value": 5
+          }
+         ]
+        }
+       },
+       {
+        "id": "noValue",
+        "value": "0"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Station"
+      },
+      "properties": [
+       {
+        "id": "custom.align",
+        "value": "left"
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "showHeader": true,
+    "sortBy": [
+     {
+      "displayName": "Station",
+      "desc": false
+     }
+    ],
+    "footer": {
+     "show": true,
+     "reducer": [
+      "sum"
+     ],
+     "fields": ""
+    }
+   }
+  },
+  {
+   "type": "row",
+   "title": "Events over time",
+   "id": 10,
+   "gridPos": {
+    "h": 1,
+    "w": 24,
+    "x": 0,
+    "y": 21
+   },
+   "collapsed": false
+  },
+  {
+   "type": "timeseries",
+   "title": "QZ / Chrome restarts per hour \u2014 last 24 h",
+   "id": 11,
+   "datasource": {
+    "type": "loki",
+    "uid": "loki-main"
+   },
+   "gridPos": {
+    "h": 8,
+    "w": 12,
+    "x": 0,
+    "y": 22
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "loki",
+      "uid": "loki-main"
+     },
+     "expr": "sum by (host) (count_over_time({role=\"packing\", host=~\"$host\", tag=\"kiosk-watchdog\"} |~ \"QZ Tray down|Chrome down\" [1h]))",
+     "legendFormat": "{{host}}",
+     "step": "1h"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "color": {
+      "mode": "palette-classic-by-name"
+     },
+     "custom": {
+      "drawStyle": "bars",
+      "fillOpacity": 80,
+      "lineWidth": 1,
+      "stacking": {
+       "mode": "normal"
+      },
+      "axisSoftMin": 0
+     },
+     "unit": "none",
+     "decimals": 0,
+     "noValue": "No events in the last 24 h \u2713"
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "timeFrom": "24h",
+   "hideTimeOverride": false
+  },
+  {
+   "type": "timeseries",
+   "title": "USB disconnects per hour \u2014 last 24 h",
+   "id": 12,
+   "datasource": {
+    "type": "loki",
+    "uid": "loki-main"
+   },
+   "gridPos": {
+    "h": 8,
+    "w": 12,
+    "x": 12,
+    "y": 22
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "loki",
+      "uid": "loki-main"
+     },
+     "expr": "sum by (host) (count_over_time({role=\"packing\", host=~\"$host\", tag=\"kernel\"} |= \"USB disconnect\" [1h]))",
+     "legendFormat": "{{host}}",
+     "step": "1h"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "color": {
+      "mode": "palette-classic-by-name"
+     },
+     "custom": {
+      "drawStyle": "bars",
+      "fillOpacity": 80,
+      "lineWidth": 1,
+      "stacking": {
+       "mode": "normal"
+      },
+      "axisSoftMin": 0
+     },
+     "unit": "none",
+     "decimals": 0,
+     "noValue": "No events in the last 24 h \u2713"
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "timeFrom": "24h",
+   "hideTimeOverride": false
+  },
+  {
+   "type": "row",
+   "title": "Kiosk health (stations with the Prometheus exporter)",
+   "id": 13,
+   "gridPos": {
+    "h": 1,
+    "w": 24,
+    "x": 0,
+    "y": 30
+   },
+   "collapsed": false
+  },
+  {
+   "type": "state-timeline",
+   "title": "Up / down over time",
+   "id": 14,
+   "datasource": {
+    "type": "prometheus",
+    "uid": "afmudi9dazawwe"
+   },
+   "gridPos": {
+    "h": 8,
+    "w": 16,
+    "x": 0,
+    "y": 31
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "afmudi9dazawwe"
+     },
+     "expr": "kiosk_chrome_up",
+     "legendFormat": "{{hostname}} Chrome kiosk"
+    },
+    {
+     "refId": "B",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "afmudi9dazawwe"
+     },
+     "expr": "kiosk_qz_port_up",
+     "legendFormat": "{{hostname}} QZ Tray port"
+    },
+    {
+     "refId": "C",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "afmudi9dazawwe"
+     },
+     "expr": "kiosk_printer_enabled",
+     "legendFormat": "{{hostname}} Printer enabled"
+    },
+    {
+     "refId": "D",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "afmudi9dazawwe"
+     },
+     "expr": "kiosk_printer_serial_match",
+     "legendFormat": "{{hostname}} Printer serial OK"
+    },
+    {
+     "refId": "E",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "afmudi9dazawwe"
+     },
+     "expr": "kiosk_web_up",
+     "legendFormat": "{{hostname}} Packing web"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "color": {
+      "mode": "thresholds"
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "red",
+        "value": null
+       },
+       {
+        "color": "green",
+        "value": 1
+       }
+      ]
+     },
+     "mappings": [
+      {
+       "type": "value",
+       "options": {
+        "0": {
+         "text": "DOWN",
+         "color": "red"
+        },
+        "1": {
+         "text": "OK",
+         "color": "green"
+        }
+       }
+      }
+     ]
+    },
+    "overrides": []
+   },
+   "options": {
+    "showValue": "never",
+    "mergeValues": true,
+    "rowHeight": 0.8,
+    "legend": {
+     "showLegend": false
+    }
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Packing web response time",
+   "id": 15,
+   "datasource": {
+    "type": "prometheus",
+    "uid": "afmudi9dazawwe"
+   },
+   "gridPos": {
+    "h": 8,
+    "w": 8,
+    "x": 16,
+    "y": 31
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "afmudi9dazawwe"
+     },
+     "expr": "kiosk_web_response_seconds",
+     "legendFormat": "{{hostname}}"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s",
+     "color": {
+      "mode": "palette-classic-by-name"
+     },
+     "custom": {
+      "lineWidth": 2,
+      "fillOpacity": 0,
+      "axisSoftMin": 0
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "multi"
+    }
+   }
+  },
+  {
+   "type": "row",
+   "title": "Proxmox nodes",
+   "id": 16,
+   "gridPos": {
+    "h": 1,
+    "w": 24,
+    "x": 0,
+    "y": 39
+   },
+   "collapsed": false
+  },
+  {
+   "type": "timeseries",
+   "title": "CPU used",
+   "id": 17,
+   "datasource": {
+    "type": "prometheus",
+    "uid": "afmudi9dazawwe"
+   },
+   "gridPos": {
+    "h": 8,
+    "w": 8,
+    "x": 0,
+    "y": 40
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "afmudi9dazawwe"
+     },
+     "expr": "100 * (1 - avg by (hostname) (rate(node_cpu_seconds_total{job=\"proxmox-nodes\",mode=\"idle\"}[5m])))",
+     "legendFormat": "{{hostname}}"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percent",
+     "min": 0,
+     "max": 100,
+     "color": {
+      "mode": "palette-classic-by-name"
+     },
+     "custom": {
+      "lineWidth": 2,
+      "fillOpacity": 0
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Memory used",
+   "id": 18,
+   "datasource": {
+    "type": "prometheus",
+    "uid": "afmudi9dazawwe"
+   },
+   "gridPos": {
+    "h": 8,
+    "w": 8,
+    "x": 8,
+    "y": 40
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "afmudi9dazawwe"
+     },
+     "expr": "100 * (1 - node_memory_MemAvailable_bytes{job=\"proxmox-nodes\"} / node_memory_MemTotal_bytes{job=\"proxmox-nodes\"})",
+     "legendFormat": "{{hostname}}"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percent",
+     "min": 0,
+     "max": 100,
+     "color": {
+      "mode": "palette-classic-by-name"
+     },
+     "custom": {
+      "lineWidth": 2,
+      "fillOpacity": 0
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Root disk used",
+   "id": 19,
+   "datasource": {
+    "type": "prometheus",
+    "uid": "afmudi9dazawwe"
+   },
+   "gridPos": {
+    "h": 8,
+    "w": 8,
+    "x": 16,
+    "y": 40
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "afmudi9dazawwe"
+     },
+     "expr": "100 * (1 - node_filesystem_avail_bytes{job=\"proxmox-nodes\",mountpoint=\"/\"} / node_filesystem_size_bytes{job=\"proxmox-nodes\",mountpoint=\"/\"})",
+     "legendFormat": "{{hostname}}"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percent",
+     "min": 0,
+     "max": 100,
+     "color": {
+      "mode": "palette-classic-by-name"
+     },
+     "custom": {
+      "lineWidth": 2,
+      "fillOpacity": 0
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   }
+  },
+  {
+   "type": "row",
+   "title": "Logs",
+   "id": 20,
+   "gridPos": {
+    "h": 1,
+    "w": 24,
+    "x": 0,
+    "y": 48
+   },
+   "collapsed": false
+  },
+  {
+   "type": "logs",
+   "title": "Kiosk events (restarts, QZ failures, printer reconfigs, USB) \u2014 last 24 h",
+   "id": 21,
+   "datasource": {
+    "type": "loki",
+    "uid": "loki-main"
+   },
+   "gridPos": {
+    "h": 10,
+    "w": 24,
+    "x": 0,
+    "y": 49
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "loki",
+      "uid": "loki-main"
+     },
+     "expr": "{role=\"packing\", host=~\"$host\"} |~ \"QZ Tray down|Chrome down|Printer watchdog|change-printer|USB disconnect|^FAIL\""
+    }
+   ],
+   "options": {
+    "showTime": true,
+    "wrapLogMessage": true,
+    "sortOrder": "Descending",
+    "enableLogDetails": true,
+    "showLabels": false,
+    "showCommonLabels": false
+   },
+   "timeFrom": "24h",
+   "hideTimeOverride": false,
+   "fieldConfig": {
+    "defaults": {
+     "noValue": null
+    }
+   },
+   "description": "Always shows the last 24 hours, whatever time range is selected. Empty means no QZ/Chrome restarts, printer reconfigurations, USB drops or QZ probe failures happened."
+  },
+  {
+   "type": "logs",
+   "title": "All logs (filter with the Search box)",
+   "id": 22,
+   "datasource": {
+    "type": "loki",
+    "uid": "loki-main"
+   },
+   "gridPos": {
+    "h": 10,
+    "w": 24,
+    "x": 0,
+    "y": 59
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "loki",
+      "uid": "loki-main"
+     },
+     "expr": "{role=\"packing\", host=~\"$host\"} |~ \"(?i)$search\""
+    }
+   ],
+   "options": {
+    "showTime": true,
+    "wrapLogMessage": true,
+    "sortOrder": "Descending",
+    "enableLogDetails": true
+   }
+  },
+  {
+   "type": "row",
+   "title": "Security (Wazuh) \u2014 stations with the Wazuh agent (DRY01 pilot)",
+   "id": 23,
+   "gridPos": {
+    "h": 1,
+    "w": 24,
+    "x": 0,
+    "y": 69
+   },
+   "collapsed": false
+  },
+  {
+   "type": "stat",
+   "title": "Security alerts (all levels)",
+   "id": 24,
+   "datasource": {
+    "type": "grafana-opensearch-datasource",
+    "uid": "wazuh-alerts"
+   },
+   "gridPos": {
+    "h": 5,
+    "w": 4,
+    "x": 0,
+    "y": 70
+   },
+   "description": "Wazuh alerts from packing stations in the selected time range. Level 7+ is notable; 10+ is serious.",
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-opensearch-datasource",
+      "uid": "wazuh-alerts"
+     },
+     "queryType": "lucene",
+     "query": "agent.name:WS-Pack*",
+     "metrics": [
+      {
+       "id": "1",
+       "type": "count"
+      }
+     ],
+     "bucketAggs": [
+      {
+       "id": "2",
+       "type": "date_histogram",
+       "field": "timestamp",
+       "settings": {
+        "interval": "auto",
+        "min_doc_count": "0",
+        "trimEdges": "0"
+       }
+      }
+     ],
+     "timeField": "timestamp"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "color": {
+      "mode": "thresholds"
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "text",
+        "value": null
+       }
+      ]
+     },
+     "noValue": "0"
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "sum"
+     ]
+    },
+    "colorMode": "none",
+    "graphMode": "none",
+    "textMode": "value"
+   }
+  },
+  {
+   "type": "stat",
+   "title": "Alerts level 7+",
+   "id": 25,
+   "datasource": {
+    "type": "grafana-opensearch-datasource",
+    "uid": "wazuh-alerts"
+   },
+   "gridPos": {
+    "h": 5,
+    "w": 4,
+    "x": 4,
+    "y": 70
+   },
+   "description": "Wazuh alerts from packing stations in the selected time range. Level 7+ is notable; 10+ is serious.",
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-opensearch-datasource",
+      "uid": "wazuh-alerts"
+     },
+     "queryType": "lucene",
+     "query": "agent.name:WS-Pack* AND rule.level:>=7",
+     "metrics": [
+      {
+       "id": "1",
+       "type": "count"
+      }
+     ],
+     "bucketAggs": [
+      {
+       "id": "2",
+       "type": "date_histogram",
+       "field": "timestamp",
+       "settings": {
+        "interval": "auto",
+        "min_doc_count": "0",
+        "trimEdges": "0"
+       }
+      }
+     ],
+     "timeField": "timestamp"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "color": {
+      "mode": "thresholds"
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       },
+       {
+        "color": "orange",
+        "value": 1
+       },
+       {
+        "color": "red",
+        "value": 50
+       }
+      ]
+     },
+     "noValue": "0"
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "sum"
+     ]
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value"
+   }
+  },
+  {
+   "type": "stat",
+   "title": "Alerts level 10+ (serious)",
+   "id": 26,
+   "datasource": {
+    "type": "grafana-opensearch-datasource",
+    "uid": "wazuh-alerts"
+   },
+   "gridPos": {
+    "h": 5,
+    "w": 4,
+    "x": 8,
+    "y": 70
+   },
+   "description": "Wazuh alerts from packing stations in the selected time range. Level 7+ is notable; 10+ is serious.",
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-opensearch-datasource",
+      "uid": "wazuh-alerts"
+     },
+     "queryType": "lucene",
+     "query": "agent.name:WS-Pack* AND rule.level:>=10",
+     "metrics": [
+      {
+       "id": "1",
+       "type": "count"
+      }
+     ],
+     "bucketAggs": [
+      {
+       "id": "2",
+       "type": "date_histogram",
+       "field": "timestamp",
+       "settings": {
+        "interval": "auto",
+        "min_doc_count": "0",
+        "trimEdges": "0"
+       }
+      }
+     ],
+     "timeField": "timestamp"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "color": {
+      "mode": "thresholds"
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       },
+       {
+        "color": "red",
+        "value": 1
+       }
+      ]
+     },
+     "noValue": "0"
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "sum"
+     ]
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value"
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Alerts per interval by rule level",
+   "id": 27,
+   "datasource": {
+    "type": "grafana-opensearch-datasource",
+    "uid": "wazuh-alerts"
+   },
+   "gridPos": {
+    "h": 5,
+    "w": 12,
+    "x": 12,
+    "y": 70
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-opensearch-datasource",
+      "uid": "wazuh-alerts"
+     },
+     "queryType": "lucene",
+     "query": "agent.name:WS-Pack*",
+     "metrics": [
+      {
+       "id": "1",
+       "type": "count"
+      }
+     ],
+     "bucketAggs": [
+      {
+       "id": "3",
+       "type": "terms",
+       "field": "rule.level",
+       "settings": {
+        "size": "10",
+        "order": "desc",
+        "orderBy": "_term",
+        "min_doc_count": "1"
+       }
+      },
+      {
+       "id": "2",
+       "type": "date_histogram",
+       "field": "timestamp",
+       "settings": {
+        "interval": "auto",
+        "min_doc_count": "0",
+        "trimEdges": "0"
+       }
+      }
+     ],
+     "timeField": "timestamp"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "color": {
+      "mode": "palette-classic-by-name"
+     },
+     "custom": {
+      "drawStyle": "bars",
+      "fillOpacity": 80,
+      "stacking": {
+       "mode": "normal"
+      },
+      "axisSoftMin": 0
+     },
+     "decimals": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "right",
+     "showLegend": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   }
+  },
+  {
+   "type": "table",
+   "title": "Top rules (selected time range)",
+   "id": 28,
+   "datasource": {
+    "type": "grafana-opensearch-datasource",
+    "uid": "wazuh-alerts"
+   },
+   "gridPos": {
+    "h": 9,
+    "w": 10,
+    "x": 0,
+    "y": 75
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-opensearch-datasource",
+      "uid": "wazuh-alerts"
+     },
+     "queryType": "lucene",
+     "query": "agent.name:WS-Pack*",
+     "metrics": [
+      {
+       "id": "1",
+       "type": "count"
+      }
+     ],
+     "bucketAggs": [
+      {
+       "id": "3",
+       "type": "terms",
+       "field": "rule.description",
+       "settings": {
+        "size": "15",
+        "order": "desc",
+        "orderBy": "_count",
+        "min_doc_count": "1"
+       }
+      }
+     ],
+     "timeField": "timestamp"
+    }
+   ],
+   "transformations": [
+    {
+     "id": "organize",
+     "options": {
+      "renameByName": {
+       "rule.description": "Rule",
+       "Count": "Alerts"
+      }
+     }
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {},
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Alerts"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 80
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "showHeader": true,
+    "sortBy": [
+     {
+      "displayName": "Alerts",
+      "desc": true
+     }
+    ]
+   }
+  },
+  {
+   "type": "table",
+   "title": "Latest alerts level 5+",
+   "id": 29,
+   "datasource": {
+    "type": "grafana-opensearch-datasource",
+    "uid": "wazuh-alerts"
+   },
+   "gridPos": {
+    "h": 9,
+    "w": 14,
+    "x": 10,
+    "y": 75
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-opensearch-datasource",
+      "uid": "wazuh-alerts"
+     },
+     "queryType": "lucene",
+     "query": "agent.name:WS-Pack* AND rule.level:>=5",
+     "metrics": [
+      {
+       "id": "1",
+       "type": "raw_data",
+       "settings": {
+        "size": "100",
+        "order": "desc",
+        "useTimeRange": true
+       }
+      }
+     ],
+     "bucketAggs": [],
+     "timeField": "timestamp"
+    }
+   ],
+   "transformations": [
+    {
+     "id": "organize",
+     "options": {
+      "includeByName": {
+       "timestamp": true,
+       "agent.name": true,
+       "rule.level": true,
+       "rule.description": true,
+       "rule.groups": true
+      },
+      "indexByName": {
+       "timestamp": 0,
+       "agent.name": 1,
+       "rule.level": 2,
+       "rule.description": 3,
+       "rule.groups": 4
+      },
+      "renameByName": {
+       "timestamp": "Time",
+       "agent.name": "Station",
+       "rule.level": "Level",
+       "rule.description": "Rule",
+       "rule.groups": "Groups"
+      }
+     }
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {},
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Level"
+      },
+      "properties": [
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "color-background",
+         "mode": "basic"
+        }
+       },
+       {
+        "id": "thresholds",
+        "value": {
+         "mode": "absolute",
+         "steps": [
+          {
+           "color": "green",
+           "value": null
+          },
+          {
+           "color": "orange",
+           "value": 7
+          },
+          {
+           "color": "red",
+           "value": 10
+          }
+         ]
+        }
+       },
+       {
+        "id": "custom.width",
+        "value": 70
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Time"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 170
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "showHeader": true,
+    "sortBy": [
+     {
+      "displayName": "Time",
+      "desc": true
+     }
+    ]
+   }
+  },
+  {
+   "type": "row",
+   "title": "Network: SD-WAN / DNS to AWS (probes from monitor-metrics every 15 s, same Meraki \u2192 SD-WAN path as the stations)",
+   "id": 30,
+   "gridPos": {
+    "h": 1,
+    "w": 24,
+    "x": 0,
+    "y": 84
+   },
+   "collapsed": false
+  },
+  {
+   "type": "stat",
+   "title": "AWS DNS lookup now",
+   "id": 31,
+   "datasource": {
+    "type": "prometheus",
+    "uid": "afmudi9dazawwe"
+   },
+   "description": "Average time to resolve packing.example.com on the AWS private DNS (172.16.0.10/.0.11), last 5 min. Normal \u2248 0.1 s (the SD-WAN round trip).",
+   "gridPos": {
+    "h": 4,
+    "w": 4,
+    "x": 0,
+    "y": 85
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "afmudi9dazawwe"
+     },
+     "expr": "avg(avg_over_time(probe_duration_seconds{job=\"dns-wms\",dns_kind=\"aws-internal\"}[5m]))",
+     "legendFormat": "",
+     "instant": true
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s",
+     "decimals": 2,
+     "color": {
+      "mode": "thresholds"
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       },
+       {
+        "color": "orange",
+        "value": 0.15
+       },
+       {
+        "color": "red",
+        "value": 0.5
+       }
+      ]
+     },
+     "noValue": "0"
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value"
+   }
+  },
+  {
+   "type": "stat",
+   "title": "SD-WAN round trip now",
+   "id": 32,
+   "datasource": {
+    "type": "prometheus",
+    "uid": "afmudi9dazawwe"
+   },
+   "description": "Ping to the AWS DNS through the Meraki SD-WAN, last 5 min.",
+   "gridPos": {
+    "h": 4,
+    "w": 4,
+    "x": 4,
+    "y": 85
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "afmudi9dazawwe"
+     },
+     "expr": "avg(avg_over_time(probe_icmp_duration_seconds{job=\"ping-sdwan\",path=\"sdwan-aws\",phase=\"rtt\"}[5m]))",
+     "legendFormat": "",
+     "instant": true
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s",
+     "decimals": 2,
+     "color": {
+      "mode": "thresholds"
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       },
+       {
+        "color": "orange",
+        "value": 0.15
+       },
+       {
+        "color": "red",
+        "value": 0.3
+       }
+      ]
+     },
+     "noValue": "0"
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value"
+   }
+  },
+  {
+   "type": "stat",
+   "title": "AWS DNS failures (range)",
+   "id": 33,
+   "datasource": {
+    "type": "prometheus",
+    "uid": "afmudi9dazawwe"
+   },
+   "description": "Number of 15-s DNS probes against the AWS DNS that failed or timed out (5 s) in the selected time range.",
+   "gridPos": {
+    "h": 4,
+    "w": 4,
+    "x": 8,
+    "y": 85
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "afmudi9dazawwe"
+     },
+     "expr": "sum(count_over_time((probe_success{job=\"dns-wms\",dns_kind=\"aws-internal\"} == 0)[$__range:15s])) or vector(0)",
+     "legendFormat": "",
+     "instant": true
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "decimals": 0,
+     "color": {
+      "mode": "thresholds"
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       },
+       {
+        "color": "orange",
+        "value": 1
+       },
+       {
+        "color": "red",
+        "value": 10
+       }
+      ]
+     },
+     "noValue": "0"
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value"
+   }
+  },
+  {
+   "type": "stat",
+   "title": "SD-WAN packet loss (range)",
+   "id": 34,
+   "datasource": {
+    "type": "prometheus",
+    "uid": "afmudi9dazawwe"
+   },
+   "description": "Share of pings to the AWS DNS that got no reply in the selected time range.",
+   "gridPos": {
+    "h": 4,
+    "w": 4,
+    "x": 12,
+    "y": 85
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "afmudi9dazawwe"
+     },
+     "expr": "100 * (1 - avg(avg_over_time(probe_success{job=\"ping-sdwan\",path=\"sdwan-aws\"}[$__range])))",
+     "legendFormat": "",
+     "instant": true
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percent",
+     "decimals": 1,
+     "color": {
+      "mode": "thresholds"
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       },
+       {
+        "color": "orange",
+        "value": 0.5
+       },
+       {
+        "color": "red",
+        "value": 2
+       }
+      ]
+     },
+     "noValue": "0"
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value"
+   }
+  },
+  {
+   "type": "stat",
+   "title": "WMS page (full request)",
+   "id": 35,
+   "datasource": {
+    "type": "prometheus",
+    "uid": "afmudi9dazawwe"
+   },
+   "description": "Full request to http://packing.example.com from monitor-metrics (its DNS is public, so this excludes the AWS DNS step).",
+   "gridPos": {
+    "h": 4,
+    "w": 4,
+    "x": 16,
+    "y": 85
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "afmudi9dazawwe"
+     },
+     "expr": "avg_over_time(probe_duration_seconds{job=\"http-wms\"}[5m])",
+     "legendFormat": "",
+     "instant": true
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s",
+     "decimals": 2,
+     "color": {
+      "mode": "thresholds"
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       },
+       {
+        "color": "orange",
+        "value": 0.5
+       },
+       {
+        "color": "red",
+        "value": 1.5
+       }
+      ]
+     },
+     "noValue": "0"
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value"
+   }
+  },
+  {
+   "type": "stat",
+   "title": "Public DNS lookup now",
+   "id": 36,
+   "datasource": {
+    "type": "prometheus",
+    "uid": "afmudi9dazawwe"
+   },
+   "description": "Same lookup against 8.8.8.8 / 1.1.1.1, for comparison.",
+   "gridPos": {
+    "h": 4,
+    "w": 4,
+    "x": 20,
+    "y": 85
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "afmudi9dazawwe"
+     },
+     "expr": "avg(avg_over_time(probe_duration_seconds{job=\"dns-wms\",dns_kind=\"public\"}[5m]))",
+     "legendFormat": "",
+     "instant": true
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s",
+     "decimals": 2,
+     "color": {
+      "mode": "thresholds"
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       },
+       {
+        "color": "orange",
+        "value": 0.1
+       },
+       {
+        "color": "red",
+        "value": 0.3
+       }
+      ]
+     },
+     "noValue": "0"
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value"
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "DNS lookup time per server (packing.example.com)",
+   "id": 37,
+   "datasource": {
+    "type": "prometheus",
+    "uid": "afmudi9dazawwe"
+   },
+   "gridPos": {
+    "h": 8,
+    "w": 12,
+    "x": 0,
+    "y": 89
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "afmudi9dazawwe"
+     },
+     "expr": "probe_duration_seconds{job=\"dns-wms\"}",
+     "legendFormat": "{{dns_server}} ({{dns_kind}})"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s",
+     "color": {
+      "mode": "palette-classic-by-name"
+     },
+     "custom": {
+      "drawStyle": "line",
+      "lineWidth": 2,
+      "fillOpacity": 0,
+      "stacking": {
+       "mode": "none"
+      },
+      "axisSoftMin": 0,
+      "spanNulls": false
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Round trip (ping) \u2014 SD-WAN to AWS vs internet vs local",
+   "id": 38,
+   "datasource": {
+    "type": "prometheus",
+    "uid": "afmudi9dazawwe"
+   },
+   "gridPos": {
+    "h": 8,
+    "w": 12,
+    "x": 12,
+    "y": 89
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "afmudi9dazawwe"
+     },
+     "expr": "probe_icmp_duration_seconds{job=\"ping-sdwan\",phase=\"rtt\"} and on(instance) probe_success{job=\"ping-sdwan\"} == 1",
+     "legendFormat": "{{ping_target}} ({{path}})"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s",
+     "color": {
+      "mode": "palette-classic-by-name"
+     },
+     "custom": {
+      "drawStyle": "line",
+      "lineWidth": 2,
+      "fillOpacity": 0,
+      "stacking": {
+       "mode": "none"
+      },
+      "axisSoftMin": 0,
+      "spanNulls": false
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Failed probes per minute (timeouts / no answer)",
+   "id": 39,
+   "datasource": {
+    "type": "prometheus",
+    "uid": "afmudi9dazawwe"
+   },
+   "gridPos": {
+    "h": 8,
+    "w": 12,
+    "x": 0,
+    "y": 97
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "afmudi9dazawwe"
+     },
+     "expr": "sum by (job, dns_server, ping_target) (count_over_time((probe_success{job=~\"dns-wms|ping-sdwan\"} == 0)[1m:15s]))",
+     "legendFormat": "{{job}} {{dns_server}}{{ping_target}}"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "color": {
+      "mode": "palette-classic-by-name"
+     },
+     "custom": {
+      "drawStyle": "bars",
+      "lineWidth": 2,
+      "fillOpacity": 70,
+      "stacking": {
+       "mode": "none"
+      },
+      "axisSoftMin": 0,
+      "spanNulls": false
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "WMS page request by phase",
+   "id": 40,
+   "datasource": {
+    "type": "prometheus",
+    "uid": "afmudi9dazawwe"
+   },
+   "gridPos": {
+    "h": 8,
+    "w": 12,
+    "x": 12,
+    "y": 97
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "afmudi9dazawwe"
+     },
+     "expr": "probe_http_duration_seconds{job=\"http-wms\"}",
+     "legendFormat": "{{phase}}"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s",
+     "color": {
+      "mode": "palette-classic-by-name"
+     },
+     "custom": {
+      "drawStyle": "bars",
+      "lineWidth": 2,
+      "fillOpacity": 70,
+      "stacking": {
+       "mode": "normal"
+      },
+      "axisSoftMin": 0,
+      "spanNulls": false
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   }
+  }
+ ]
+}

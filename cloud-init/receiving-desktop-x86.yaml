@@ -1,0 +1,398 @@
+#cloud-config
+# =============================================================
+# Example Co Receiving Laptop - Cloud Init (x86_64)
+# Compatible: Ubuntu 24.04 LTS (Foreman autoinstall)
+#
+# DEPLOYED BY FOREMAN (10.0.50.97), host group ws-receiving.
+#   Copy to /root/ws/receiving.yaml on the Foreman VM and rerun
+#   foreman/B-foreman-ws-setup.sh after every edit.
+#   Files below are served by Foreman at http://10.0.50.97/pub/ws/
+#
+# Same stack as packing-kiosk-x86.yaml (packing stations) EXCEPT:
+#   - NO kiosk: normal GNOME desktop, associates can browse,
+#     open apps and use the system freely.
+#   - GDM3 auto-login (GNOME on Xorg, Wayland disabled so
+#     QZ Tray's tray icon + Java AWT work reliably).
+#   - Chrome is a normal browser: opens WMS on start, WMS in
+#     managed bookmarks + home button, but NOT locked/forced.
+#   - qz-watchdog.sh keeps ONLY QZ Tray alive (no Chrome kiosk).
+#   - NetworkManager renderer so Wi-Fi works from the GUI;
+#     ethernet still DHCP on any VLAN.
+#
+# Kept identical to packing stations:
+#   - QZ Tray proper install + custom jar + ubuntu ownership
+#   - Chrome password manager/autofill disabled
+#   - Zebra fonts, change-printer.sh, printer-watchdog cron
+#   - kiosk-check.sh, install-chinese-fonts.sh
+#   - MeshCentral agent
+# =============================================================
+package_update: true
+package_upgrade: true
+packages:
+  - ubuntu-desktop
+  - ubuntu-restricted-extras
+  - gnome-shell-extension-appindicator
+  - x11-xserver-utils
+  - openjdk-11-jdk
+  - cups
+  - wmctrl
+chpasswd:
+  expire: false
+  users:
+    - {name: ubuntu, password: CHANGE_ME, type: text}
+ssh_pwauth: true
+runcmd:
+  # ── Cleanup installer (curtin) leftovers ────────────────────
+  - rm -f /etc/apt/apt.conf.d/90curtin-aptproxy
+  - rm -f /etc/cloud/cloud.cfg.d/50-curtin-networking.cfg
+  - rm -f /etc/cloud/cloud.cfg.d/curtin-preserve-sources.cfg
+
+  # ── Networking: NetworkManager, DHCP on any ethernet ────────
+  # (NM renderer = associates can also join Wi-Fi from the GUI)
+  - rm -f /etc/netplan/*.yaml
+  - |
+    cat > /etc/netplan/50-cloud-init.yaml << 'NETPLAN'
+    network:
+      version: 2
+      renderer: NetworkManager
+      ethernets:
+        all-en:
+          match:
+            name: "e*"
+          dhcp4: true
+          dhcp6: false
+    NETPLAN
+  - chmod 600 /etc/netplan/50-cloud-init.yaml
+  - netplan apply
+
+  # ── Wait for network to come back after NetworkManager switch ─
+  # (without this, downloads right after the switch can fail with
+  #  "No route to host")
+  - |
+    for i in $(seq 1 60); do
+      curl -s -o /dev/null --max-time 3 http://10.0.50.97/pub/ws/ && break
+      echo "waiting for network ($i)"; sleep 5
+    done
+
+  # ── GDM3 as display manager (normal Ubuntu desktop) ─────────
+  - echo "/usr/sbin/gdm3" > /etc/X11/default-display-manager
+  - systemctl unmask gdm3 || true
+  - systemctl disable lightdm || true
+  - systemctl enable gdm3
+  - systemctl set-default graphical.target
+
+  # ── GDM3 auto-login + force Xorg (QZ Tray needs X11) ────────
+  - mkdir -p /etc/gdm3
+  - |
+    cat > /etc/gdm3/custom.conf << 'GDM'
+    [daemon]
+    AutomaticLoginEnable=true
+    AutomaticLogin=ubuntu
+    WaylandEnable=false
+
+    [security]
+
+    [xdmcp]
+
+    [chooser]
+
+    [debug]
+    GDM
+
+  # ── GNOME defaults: no lock screen, no sleep on AC ──────────
+  - mkdir -p /etc/dconf/profile /etc/dconf/db/local.d
+  - |
+    cat > /etc/dconf/profile/user << 'PROFILE'
+    user-db:user
+    system-db:local
+    PROFILE
+  - |
+    cat > /etc/dconf/db/local.d/00-example-receiving << 'DCONF'
+    [org/gnome/desktop/screensaver]
+    lock-enabled=false
+
+    [org/gnome/desktop/lockdown]
+    disable-lock-screen=true
+
+    [org/gnome/desktop/session]
+    idle-delay=uint32 900
+
+    [org/gnome/settings-daemon/plugins/power]
+    sleep-inactive-ac-type='nothing'
+
+    [org/gnome/shell]
+    favorite-apps=['google-chrome.desktop', 'org.gnome.Nautilus.desktop', 'org.gnome.Terminal.desktop']
+    enabled-extensions=['ubuntu-appindicators@ubuntu.com']
+    DCONF
+  - dconf update
+
+  # ── Skip "Welcome to Ubuntu" first-login wizard ─────────────
+  - mkdir -p /home/ubuntu/.config
+  - echo "yes" > /home/ubuntu/.config/gnome-initial-setup-done
+
+  # ── gconftool-2 stub (QZ Tray legacy GNOME2 dependency) ─────
+  - |
+    cat > /usr/local/bin/gconftool-2 << 'GCONF'
+    #!/bin/bash
+    echo ""
+    GCONF
+  - chmod +x /usr/local/bin/gconftool-2
+
+  # ── Install Google Chrome (.deb — NOT chromium snap) ────────
+  - wget https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb -O /tmp/chrome.deb
+  - apt-get install -y /tmp/chrome.deb
+
+  # ── Chrome launcher override: no keyring password popup ─────
+  # /usr/local/share wins over /usr/share and survives Chrome updates
+  - mkdir -p /usr/local/share/applications
+  - cp /usr/share/applications/google-chrome.desktop /usr/local/share/applications/google-chrome.desktop
+  - sed -i 's|^Exec=/usr/bin/google-chrome-stable|Exec=/usr/bin/google-chrome-stable --password-store=basic|' /usr/local/share/applications/google-chrome.desktop
+
+  # ── Install QZ Tray PROPERLY (pinned 2.2.6 from qz.sh) ──────
+  - wget -O - qz.sh | bash -s -- 2.2.6   # PIN: custom jar needs Java 11 (2.2.6); newer QZ bundles Java 25 and the jar crashes
+
+  # ── Swap in custom jar (required by packing.example.com) ────
+  - pkill -9 -f qz-tray || true
+  - sleep 3
+  - cp /opt/qz-tray/qz-tray.jar /opt/qz-tray/qz-tray.jar.stock
+  - wget http://10.0.50.97/pub/ws/qz-tray.jar -O /opt/qz-tray/qz-tray.jar
+
+  # ── CRITICAL: ownership + perms (else QZ Tray hangs silently) ─
+  - chown -R ubuntu:ubuntu /opt/qz-tray
+  - chown -R ubuntu:ubuntu /srv/qz || true
+  - chmod 755 /opt/qz-tray/qz-tray.jar
+  - chmod 755 /opt/qz-tray/qz-tray.properties
+  - chmod 755 /opt/qz-tray/qz-tray.svg
+
+  # ── Only the watchdog starts QZ Tray (avoid double launch) ──
+  - rm -f /etc/xdg/autostart/qz-tray.desktop || true
+
+  # ── Chrome managed policy: same as kiosk + WMS shortcuts ────
+  - mkdir -p /etc/opt/chrome/policies/managed
+  - |
+    cat > /etc/opt/chrome/policies/managed/receiving.json << 'POLICY'
+    {
+      "PasswordManagerEnabled": false,
+      "AutofillAddressEnabled": false,
+      "AutofillCreditCardEnabled": false,
+      "DefaultBrowserSettingEnabled": false,
+      "HomepageLocation": "http://packing.example.com",
+      "ShowHomeButton": true,
+      "RestoreOnStartup": 4,
+      "RestoreOnStartupURLs": ["http://packing.example.com"],
+      "BookmarkBarEnabled": true,
+      "ManagedBookmarks": [
+        { "toplevel_name": "Example Co" },
+        { "name": "WMS", "url": "http://packing.example.com" }
+      ]
+    }
+    POLICY
+
+  # ── Session autostart: QZ watchdog + open Chrome once ───────
+  - mkdir -p /home/ubuntu/.config/autostart
+  - |
+    cat > /home/ubuntu/.config/autostart/qz-watchdog.desktop << 'QZAUTO'
+    [Desktop Entry]
+    Type=Application
+    Name=QZ Tray Watchdog
+    Exec=/home/ubuntu/qz-watchdog.sh
+    X-GNOME-Autostart-enabled=true
+    NoDisplay=true
+    QZAUTO
+  - |
+    cat > /home/ubuntu/.config/autostart/chrome-wms.desktop << 'CHROMEAUTO'
+    [Desktop Entry]
+    Type=Application
+    Name=WMS (Chrome)
+    Exec=sh -c "sleep 20 && /usr/bin/google-chrome-stable --password-store=basic --no-first-run"
+    X-GNOME-Autostart-enabled=true
+    CHROMEAUTO
+
+  # ── Fonts: folder + 4 font files from Foreman /pub/ws/fonts ─
+  - mkdir -p /home/ubuntu/fonts
+  - curl -fsSL -o /home/ubuntu/fonts/Msung.FNT "http://10.0.50.97/pub/ws/fonts/Msung.FNT"
+  - curl -fsSL -o /home/ubuntu/fonts/Msung24BitMapGB2312.FNT "http://10.0.50.97/pub/ws/fonts/Msung24BitMapGB2312.FNT"
+  - curl -fsSL -o /home/ubuntu/fonts/GB.ZSU "http://10.0.50.97/pub/ws/fonts/GB.ZSU"
+  - curl -fsSL -o /home/ubuntu/fonts/Test-UTF8.txt "http://10.0.50.97/pub/ws/fonts/Test-UTF8.txt"
+
+  # ── Helper scripts from Foreman /pub/ws (always current) ────
+  - wget http://10.0.50.97/pub/ws/change-printer.sh -O /home/ubuntu/change-printer.sh
+  - wget http://10.0.50.97/pub/ws/printer-watchdog.sh -O /home/ubuntu/printer-watchdog.sh
+  - wget http://10.0.50.97/pub/ws/kiosk-check.sh -O /home/ubuntu/kiosk-check.sh || true
+  - wget http://10.0.50.97/pub/ws/qz-probe.sh -O /home/ubuntu/qz-probe.sh || true   # read-only QZ health line every minute (journal tag qz-probe)
+  - wget http://10.0.50.97/pub/ws/qz-watchdog.sh -O /home/ubuntu/qz-watchdog.sh
+  - wget http://10.0.50.97/pub/ws/install-chinese-fonts.sh -O /home/ubuntu/install-chinese-fonts.sh
+  - chmod +x /home/ubuntu/change-printer.sh /home/ubuntu/printer-watchdog.sh /home/ubuntu/qz-watchdog.sh /home/ubuntu/install-chinese-fonts.sh
+  - chmod +x /home/ubuntu/kiosk-check.sh /home/ubuntu/qz-probe.sh || true
+
+  # ── Fix all ownership under /home/ubuntu ────────────────────
+  - chown -R ubuntu:ubuntu /home/ubuntu
+
+  # ── Install MeshCentral agent ────────────────────────────────
+  # Same group as packing stations. To put laptops in their own
+  # MeshCentral group, replace the ID below with that group's ID.
+  # Installer lives in /usr/local/bin so it can retry. A root @reboot
+  # cron re-runs it on every boot until the agent is installed.
+  - |
+    cat > /usr/local/bin/ensure-meshagent.sh << 'MESH'
+    #!/bin/bash
+    MESH_URL="https://10.0.50.30:4430"
+    MESH_ID='YOUR_MESH_ID'
+    systemctl list-unit-files | grep -q '^meshagent.service' && exit 0
+    for i in $(seq 1 30); do
+      if wget -q "$MESH_URL/meshagents?script=1" --no-check-certificate -O /tmp/meshinstall.sh; then
+        chmod 755 /tmp/meshinstall.sh
+        /tmp/meshinstall.sh "$MESH_URL" "$MESH_ID" && { logger -t ensure-meshagent "installed"; exit 0; }
+      fi
+      logger -t ensure-meshagent "attempt $i failed, retrying"
+      sleep 10
+    done
+    exit 1
+    MESH
+  - chmod 755 /usr/local/bin/ensure-meshagent.sh
+  - /usr/local/bin/ensure-meshagent.sh || true
+  - (crontab -l 2>/dev/null | grep -v ensure-meshagent; echo "@reboot sleep 60 && /usr/local/bin/ensure-meshagent.sh") | crontab -
+
+  # ── Configure Zebra printer, then load fonts + set speed ────
+  - systemctl disable --now cups-browsed 2>/dev/null || true; systemctl mask cups-browsed 2>/dev/null || true   # no auto-created Zebra queues; mask so updates cannot re-enable it
+  - systemctl mask systemd-networkd-wait-online.service || true   # NetworkManager runs the network; networkd wait-online timed out (+2 min) on every boot
+  - bash /home/ubuntu/change-printer.sh || true
+  - sleep 10
+  - bash /home/ubuntu/install-chinese-fonts.sh || true
+
+  # ── Printer watchdog cron (every 30 s) + qz-probe (every min) — as ubuntu ─
+  - (crontab -u ubuntu -l 2>/dev/null | grep -v -e printer-watchdog -e qz-probe; echo "* * * * * /home/ubuntu/printer-watchdog.sh"; echo "* * * * * sleep 30 && /home/ubuntu/printer-watchdog.sh"; echo "* * * * * /home/ubuntu/qz-probe.sh") | crontab -u ubuntu -
+
+  # ── Update policy: SECURITY updates only, versions frozen (keep LAST) ──
+  - |
+    cat > /usr/local/sbin/update-policy.sh << 'UPDPOLICY'
+    #!/bin/bash
+    # =============================================================
+    # Example Co - update policy for every Ubuntu station (x86 + Pi 5)
+    #   SECURITY updates only, in the background, never rebooting.
+    #   Everything else stays on the version that was installed.
+    #   No "new Ubuntu release" (26.04) prompts, banners or pop-ups.
+    # Runs automatically at the end of first-boot setup (cloud-init).
+    # For machines already deployed: run once as root, or push it as a
+    # MeshCentral command. Idempotent - safe to run again.
+    # Log: /var/log/update-policy.log
+    # =============================================================
+    set -u
+    [ "$(id -u)" -eq 0 ] || exec sudo bash "$0" "$@"
+    LOG=/var/log/update-policy.log
+    say(){ echo "[$(date '+%F %T')] $*" | tee -a "$LOG"; }
+    export DEBIAN_FRONTEND=noninteractive
+    say "=== update policy starting on $(hostname) ==="
+
+    # 1) unattended-upgrades applies the security updates
+    dpkg -s unattended-upgrades >/dev/null 2>&1 || { apt-get update -qq; apt-get install -y unattended-upgrades; }
+
+    # 2) Security pocket only, never reboot, never touch kiosk-critical packages
+    cat > /etc/apt/apt.conf.d/50unattended-upgrades <<'UAU'
+    // Example Co stations - security-only policy (update-policy.sh)
+    Unattended-Upgrade::Allowed-Origins {
+        "${distro_id}:${distro_codename}-security";
+        "${distro_id}ESMApps:${distro_codename}-apps-security";
+        "${distro_id}ESM:${distro_codename}-infra-security";
+    };
+    // Kiosk-critical: only change these by redeploying from Foreman
+    Unattended-Upgrade::Package-Blacklist {
+        "google-chrome-stable";
+        "chromium";
+        "openjdk-11-";
+        "lightdm";
+        "cups";
+        "openbox";
+        "linux-";          // kernels: no boot or driver surprises
+    };
+    Unattended-Upgrade::Automatic-Reboot "false";
+    Unattended-Upgrade::Remove-Unused-Kernel-Packages "false";
+    Unattended-Upgrade::Remove-Unused-Dependencies "false";
+    Unattended-Upgrade::MinimalSteps "true";
+    UAU
+
+    cat > /etc/apt/apt.conf.d/20auto-upgrades <<'APT'
+    APT::Periodic::Update-Package-Lists "1";
+    APT::Periodic::Unattended-Upgrade "1";
+    APT::Periodic::Download-Upgradeable-Packages "0";
+    APT::Periodic::AutocleanInterval "7";
+    APT
+    systemctl enable --now unattended-upgrades apt-daily.timer apt-daily-upgrade.timer >/dev/null 2>&1 || true
+    say "security-only unattended-upgrades: on"
+
+    # 3) Hold kiosk-critical packages so even a manual 'apt upgrade' skips them
+    for pkg in google-chrome-stable chromium-browser openjdk-11-jdk openjdk-11-jre openjdk-11-jre-headless lightdm cups cups-daemon openbox; do
+      dpkg -s "$pkg" >/dev/null 2>&1 && apt-mark hold "$pkg" >/dev/null && say "held $pkg"
+    done
+
+    # 4) Google Chrome's own updater (separate from unattended-upgrades)
+    rm -f /etc/cron.daily/google-chrome
+    echo 'repo_add_once="false"' > /etc/default/google-chrome
+    for f in /etc/apt/sources.list.d/google-chrome.list /etc/apt/sources.list.d/google-chrome.sources; do
+      [ -f "$f" ] && mv "$f" "$f.disabled" && say "disabled Chrome repo $f"
+    done
+
+    # 5) Snaps (Chromium on the Pi, any desktop snaps) refresh on their own - hold them
+    if command -v snap >/dev/null 2>&1; then
+      snap refresh --hold >/dev/null 2>&1 && say "snap auto-refresh: held" || say "snap hold FAILED"
+    fi
+
+    # 6) No 'new Ubuntu release' prompts (e.g. 26.04) - anywhere
+    mkdir -p /etc/update-manager
+    if [ -f /etc/update-manager/release-upgrades ]; then
+      sed -i 's/^Prompt=.*/Prompt=never/' /etc/update-manager/release-upgrades
+    else
+      printf '[DEFAULT]\nPrompt=never\n' > /etc/update-manager/release-upgrades
+    fi
+    #    clear any cached "new release available" notice
+    rm -f /var/lib/ubuntu-release-upgrader/release-upgrade-available \
+          /var/lib/update-notifier/release-upgrade-available \
+          /var/lib/update-notifier/updates-available
+    #    silence the login / SSH banner (MOTD)
+    for f in /etc/update-motd.d/91-release-upgrade /etc/update-motd.d/90-updates-available; do
+      [ -f "$f" ] && chmod -x "$f"
+    done
+    #    Ubuntu Pro / ESM adverts in apt output
+    command -v pro >/dev/null 2>&1 && pro config set apt_news=false >/dev/null 2>&1 || true
+    say "release-upgrade prompts: off ($(grep ^Prompt /etc/update-manager/release-upgrades))"
+
+    #    no firmware auto-refresh
+    systemctl mask --now fwupd-refresh.timer >/dev/null 2>&1 || true
+
+    # 7) No update pop-ups on ANY desktop
+    #    update-notifier autostart (Openbox/lightdm kiosks AND GNOME laptops)
+    if [ -f /etc/xdg/autostart/update-notifier.desktop ]; then
+      grep -q '^Hidden=true' /etc/xdg/autostart/update-notifier.desktop \
+        || echo 'Hidden=true' >> /etc/xdg/autostart/update-notifier.desktop
+      say "update-notifier autostart: hidden"
+    fi
+    pkill -f update-notifier 2>/dev/null || true
+    #    GNOME Software downloads/notifications (receiving laptops)
+    if command -v dconf >/dev/null 2>&1; then
+      mkdir -p /etc/dconf/profile /etc/dconf/db/local.d
+      [ -f /etc/dconf/profile/user ] || printf 'user-db:user\nsystem-db:local\n' > /etc/dconf/profile/user
+      cat > /etc/dconf/db/local.d/00-no-updates <<'DCONF'
+    [org/gnome/software]
+    download-updates=false
+    download-updates-notify=false
+    allow-updates=false
+
+    [com/ubuntu/update-notifier]
+    no-show-notifications=true
+    DCONF
+      dconf update && say "desktop update pop-ups: off"
+    fi
+
+    # 8) Report
+    say "held packages: $(apt-mark showhold | tr '\n' ' ')"
+    unattended-upgrade --dry-run 2>&1 | grep -iE 'Allowed origins|Packages that will be upgraded|No packages' | tee -a "$LOG" || true
+    say "unattended-upgrades: $(systemctl is-enabled unattended-upgrades 2>/dev/null || echo missing)"
+    say "=== update policy done: security only, no auto-reboot, no release prompts, versions frozen ==="
+    UPDPOLICY
+  - chmod 755 /usr/local/sbin/update-policy.sh
+  - bash /usr/local/sbin/update-policy.sh || true
+
+power_state:
+  mode: reboot
+  delay: now
+  message: Rebooting into receiving desktop
